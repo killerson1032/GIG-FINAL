@@ -1,0 +1,171 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { db } from "../firebase";
+
+function Login() {
+  const navigate = useNavigate();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  
+  const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+
+    const sanitizedUsername = username.trim();
+
+    if (!sanitizedUsername || !password) {
+        return setAuthError("Please enter both username and password.");
+    }
+
+    setLoading(true);
+
+    // Check for master admin bypass
+    if (sanitizedUsername === "admin" && password === "admin123") {
+      sessionStorage.setItem("currentUser", "Admin");
+      navigate("/admin");
+      setLoading(false);
+      return;
+    }
+
+    // Authenticate Staff via Firebase
+    try {
+      const q = query(collection(db, "users"), where("username", "==", sanitizedUsername), where("password", "==", password));
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        const userData = querySnapshot.docs[0].data();
+        sessionStorage.setItem("currentUser", userData.name || sanitizedUsername);
+        navigate("/staff");
+      } else {
+        setAuthError("Invalid Credentials. Please try again.");
+      }
+    } catch (err) {
+      setAuthError("A network error occurred. Please check your connection.");
+    }
+    
+    setLoading(false);
+  };
+
+  return (
+    <>
+      {/* THE TRUCK LOADER ANIMATION */}
+      {loading && (
+        <div className="loading-overlay">
+           <div className="truck-loader-container">
+               <div className="truck-line"></div>
+               <div className="truck-body">
+                   <div className="truck-wheel wheel-1"></div>
+                   <div className="truck-wheel wheel-2"></div>
+               </div>
+           </div>
+           <p style={{marginTop: "30px", fontWeight: "800", color: "var(--gig-black)", letterSpacing: "2px", textTransform: "uppercase"}}>Authenticating...</p>
+        </div>
+      )}
+
+      {/* MODERN HEADER */}
+      <header style={{ padding: "20px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "var(--gig-white)" }}>
+        <div className="logo">
+           <Link to="/" style={{ textDecoration: "none" }}>
+             <h2 style={{ color: "var(--gig-black)", margin: 0, fontWeight: "900" }}>
+               GIG<span style={{color: "var(--gig-yellow)"}}>.</span>LOGISTICS
+             </h2>
+           </Link>
+        </div>
+
+        <div className="header-actions">
+           {/* Pill-shaped outline button with hover effects from global CSS */}
+           <Link to="/" className="btn-outline" style={{ padding: "10px 24px", borderRadius: "30px", textDecoration: "none", fontWeight: "800", fontSize: "0.85rem", display: "inline-block" }}>
+             <i className="fa-solid fa-arrow-left" style={{marginRight: "8px"}}></i> Public Site
+           </Link>
+        </div>
+      </header>
+
+      {/* SPLIT SCREEN LAYOUT */}
+      <div style={{ flex: 1, display: "flex", flexWrap: "wrap", minHeight: "calc(100vh - 82px)" }}>
+        
+        {/* LEFT COLUMN: FORM */}
+        <div style={{ flex: "1 1 400px", backgroundColor: "var(--gig-white)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: "60px 20px" }}>
+          
+          <div style={{ width: "100%", maxWidth: "420px" }}>
+              <div style={{ marginBottom: "40px" }}>
+                  <h3 style={{ color: "var(--gig-grey)", textTransform: "uppercase", letterSpacing: "2px", fontSize: "0.85rem", marginBottom: "5px", fontWeight: "800" }}>Internal Portal</h3>
+                  <h1 style={{ fontSize: "3rem", margin: "0 0 10px 0", fontWeight: "900", letterSpacing: "-1px", color: "var(--gig-black)" }}>Welcome Back.</h1>
+                  <p style={{ color: "var(--gig-grey)", fontSize: "1.05rem", fontWeight: "600" }}>Enter your credentials to access the dispatch dashboard.</p>
+              </div>
+
+              {/* Dismissible Error Box */}
+              {authError && (
+                  <div style={{ backgroundColor: "#FDEDEC", color: "#e74c3c", padding: "15px", borderRadius: "12px", marginBottom: "25px", textAlign: "center", fontWeight: "700", border: "1px solid rgba(231, 76, 60, 0.2)", fontSize: "0.9rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div><i className="fa-solid fa-circle-exclamation" style={{marginRight: "8px"}}></i> {authError}</div>
+                      <i className="fa-solid fa-xmark" style={{ cursor: "pointer", opacity: 0.7 }} onClick={() => setAuthError("")}></i>
+                  </div>
+              )}
+
+              <form onSubmit={handleLogin}>
+                <div className="form-group" style={{ marginBottom: "20px" }}>
+                    <label style={{ fontWeight: "800", display: "block", marginBottom: "8px", paddingLeft: "5px", color: "var(--gig-grey)", fontSize: "0.85rem", textTransform: "uppercase" }}>Staff ID / Username</label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g., dispatch_john" 
+                      value={username} 
+                      onChange={(e) => setUsername(e.target.value)} 
+                      style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", boxSizing: "border-box", fontSize: "1rem", fontWeight: "600" }} 
+                    />
+                </div>
+                
+                <div className="form-group" style={{ marginBottom: "35px" }}>
+                    <label style={{ fontWeight: "800", display: "block", marginBottom: "8px", paddingLeft: "5px", color: "var(--gig-grey)", fontSize: "0.85rem", textTransform: "uppercase" }}>Secure Password</label>
+                    <div className="password-wrapper" style={{ position: "relative" }}>
+                      <input 
+                        type={showPassword ? "text" : "password"} 
+                        placeholder="••••••••" 
+                        value={password} 
+                        onChange={(e) => setPassword(e.target.value)} 
+                        style={{ width: "100%", padding: "16px 45px 16px 20px", borderRadius: "12px", boxSizing: "border-box", fontSize: "1rem", fontWeight: "600" }} 
+                      />
+                      <i 
+                        className={showPassword ? "fa-solid fa-eye-slash" : "fa-solid fa-eye"} 
+                        onClick={() => setShowPassword(!showPassword)}
+                        style={{ position: "absolute", right: "20px", top: "50%", transform: "translateY(-50%)", color: "var(--gig-grey)", cursor: "pointer" }}
+                      ></i>
+                    </div>
+                </div>
+                
+                {/* Black pill-style button matching "CONFIRM DISPATCH" */}
+                <button type="submit" className="btn-primary" disabled={loading} style={{ width: "100%", padding: "18px", fontSize: "1rem", borderRadius: "30px", display: "flex", justifyContent: "center", alignItems: "center", gap: "10px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "800" }}>
+                    {loading ? "VERIFYING..." : "SECURE LOGIN"} <i className="fa-solid fa-lock" style={{marginLeft: "5px"}}></i>
+                </button>
+              </form>
+          </div>
+
+        </div>
+
+        {/* RIGHT COLUMN: CLEAN HERO VISUAL */}
+        <div style={{ flex: "1.2 1 500px", position: "relative", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "60px", backgroundColor: "var(--gig-black)", overflow: "hidden" }}>
+          
+          <img 
+              src="https://images.unsplash.com/photo-1580674285054-bed31e145f59?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80" 
+              alt="Logistics Fleet" 
+              style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover", zIndex: 1, opacity: 0.6 }} 
+          />
+          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", background: "linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.9) 100%)", zIndex: 2 }}></div>
+
+          {/* Branding Text only - stat card removed as requested */}
+          <div style={{ position: "relative", zIndex: 3 }}>
+            <h1 style={{ fontSize: "4.5rem", fontWeight: "900", color: "var(--gig-white)", margin: "0 0 10px 0", lineHeight: "1.1", letterSpacing: "-2px" }}>The Golden Standard.</h1>
+            <p style={{ fontSize: "1.4rem", color: "var(--gig-yellow)", fontWeight: "700", margin: 0 }}>Precision. Security. Excellence.</p>
+          </div>
+
+        </div>
+
+      </div>
+    </>
+  );
+}
+
+export default Login;
